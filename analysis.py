@@ -89,3 +89,92 @@ plt.savefig(
 )
 
 plt.show()
+
+# Monthly activity analysis
+monthly_steps = df.groupby("month")["steps"].mean()
+
+print("\nAverage daily steps by month:")
+print(monthly_steps)
+
+month_names = [
+    "Jan", "Feb", "Mar", "Apr",
+    "May", "Jun", "Jul", "Aug",
+    "Sep", "Oct", "Nov", "Dec"
+]
+
+exam_months = [1, 4, 6, 11]
+
+colors = [
+    "indianred" if m in exam_months
+    else "steelblue"
+    for m in monthly_steps.index
+]
+
+plt.figure(figsize=(12, 6))
+
+plt.bar(
+    monthly_steps.index,
+    monthly_steps.values,
+    color=colors
+)
+
+plt.xticks(range(1, 13), month_names)
+
+plt.axhline(
+    df["steps"].mean(),
+    color="black",
+    linestyle="--",
+    label="Overall Average"
+)
+
+plt.title("Average Daily Steps by Month")
+plt.xlabel("Month")
+plt.ylabel("Average Daily Steps")
+plt.legend()
+plt.tight_layout()
+
+plt.savefig(
+    figures / "monthly_steps.png",
+    dpi=300
+)
+
+plt.show()
+
+# Yearly activity analysis
+yearly_steps = df.groupby("year")["steps"].mean()
+
+print("\nAverage daily steps by year:")
+print(yearly_steps)
+
+plt.figure(figsize=(10, 6))
+
+plt.plot(
+    yearly_steps.index,
+    yearly_steps.values,
+    marker="o",
+    linewidth=2,
+    color="steelblue"
+)
+
+plt.xticks(yearly_steps.index)
+
+for year, steps in yearly_steps.items():
+    plt.annotate(
+        f"{steps:.0f}",
+        (year, steps),
+        xytext=(0, 10),
+        textcoords="offset points",
+        ha="center"
+    )
+
+plt.title("Average Daily Steps by Year")
+plt.xlabel("Year")
+plt.ylabel("Average Daily Steps")
+plt.tight_layout()
+
+plt.savefig(
+    figures / "yearly_steps.png",
+    dpi=300
+)
+
+plt.show()
