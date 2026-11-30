@@ -178,3 +178,195 @@ plt.savefig(
 )
 
 plt.show()
+
+# Academic period analysis
+academic_df = df[
+    df["date"] >= "2023-09-01"
+].copy()
+
+# Classify academic periods
+def classify_period(month):
+    if month in [1, 4, 6, 11]:
+        return "Exam months"
+    elif month in [7, 8]:
+        return "Summer break"
+    else:
+        return "Regular months"
+
+academic_df["period"] = academic_df["month"].apply(
+    classify_period
+)
+
+# Descriptive statistics by academic period
+period_stats = academic_df.groupby("period")["steps"].agg(
+    ["count", "mean", "median", "std", "min", "max"]
+)
+
+print("\nAcademic period statistics:")
+print(period_stats.round(2))
+
+print("\nTotal academic observations:")
+print(len(academic_df))
+
+# Box plot comparison of academic periods
+period_order = [
+    "Exam months",
+    "Regular months",
+    "Summer break"
+]
+
+plt.figure(figsize=(10, 6))
+
+sns.boxplot(
+    data=academic_df,
+    x="period",
+    y="steps",
+    order=period_order,
+    hue="period",
+    palette=["indianred", "steelblue", "seagreen"],
+    legend=False
+)
+
+plt.title("Daily Step Counts by Academic Period")
+plt.xlabel("Academic Period")
+plt.ylabel("Daily Steps")
+plt.tight_layout()
+
+plt.savefig(
+    figures / "academic_period_boxplot.png",
+    dpi=300
+)
+
+plt.show()
+
+# Hypothesis Testing
+
+exam = academic_df.loc[
+    academic_df["period"] == "Exam months", "steps"
+]
+
+regular = academic_df.loc[
+    academic_df["period"] == "Regular months", "steps"
+]
+
+summer = academic_df.loc[
+    academic_df["period"] == "Summer break", "steps"
+]
+
+alpha = 0.05
+
+# Welch's T-test
+t_stat, p_value = stats.ttest_ind(
+    exam,
+    regular,
+    equal_var=False,
+    alternative="less"
+)
+
+print("\n--- Welch's T-test ---")
+print("Exam mean:", round(exam.mean(), 2))
+print("Regular mean:", round(regular.mean(), 2))
+print("Mean difference:",
+      round(exam.mean() - regular.mean(), 2))
+
+print("T-statistic:", round(t_stat, 4))
+print("P-value:", round(p_value, 6))
+
+if p_value < alpha:
+    print("Reject H0")
+else:
+    print("Fail to reject H0")
+
+
+# One-way ANOVA
+f_stat, anova_p = stats.f_oneway(
+    exam,
+    regular,
+    summer
+)
+
+print("\n--- One-way ANOVA ---")
+print("F-statistic:", round(f_stat, 4))
+print("P-value:", round(anova_p, 6))
+
+if anova_p < alpha:
+    print("Reject H0")
+else:
+    print("Fail to reject H0")
+    
+    # Post-hoc pairwise comparisons
+comparisons = [
+    ("Exam vs Regular", exam, regular),
+    ("Exam vs Summer", exam, summer),
+    ("Regular vs Summer", regular, summer)
+]
+
+print("\n--- Post-hoc Analysis ---")
+
+for name, group1, group2 in comparisons:
+
+    t, p = stats.ttest_ind(
+        group1,
+        group2,
+        equal_var=False
+    )
+
+    adjusted_p = min(p * len(comparisons), 1.0)
+
+    print("\nComparison:", name)
+    print("T-statistic:", round(t, 4))
+    print("Adjusted p-value:", round(adjusted_p, 6))
+
+    if adjusted_p < alpha:
+        print("Significant difference")
+    else:
+        print("No significant difference")
+        
+        # Robustness check using weekly averages
+
+weekly_df = academic_df.copy()
+
+weekly_df["week"] = (
+    weekly_df["date"].dt.to_period("W-SUN")
+)
+
+weekly_steps = weekly_df.groupby("week").agg(
+    steps=("steps", "mean"),
+    period=("period", "first"),
+    days=("steps", "count"),
+    period_count=("period", "nunique")
+)
+
+# Keep complete weeks belonging to one period
+weekly_steps = weekly_steps[
+    (weekly_steps["days"] == 7) &
+    (weekly_steps["period_count"] == 1)
+]
+
+weekly_exam = weekly_steps.loc[
+    weekly_steps["period"] == "Exam months",
+    "steps"
+]
+
+weekly_regular = weekly_steps.loc[
+    weekly_steps["period"] == "Regular months",
+    "steps"
+]
+
+weekly_t, weekly_p = stats.ttest_ind(
+    weekly_exam,
+    weekly_regular,
+    equal_var=False,
+    alternative="less"
+)
+
+print("\n--- Weekly Robustness Check ---")
+print("Exam weeks:", len(weekly_exam))
+print("Regular weeks:", len(weekly_regular))
+print("T-statistic:", round(weekly_t, 4))
+print("P-value:", round(weekly_p, 6))
+
+if weekly_p < alpha:
+    print("Reject H0")
+else:
+    print("Fail to reject H0")
